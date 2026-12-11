@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
 const inter = Inter({
@@ -8,8 +8,22 @@ const inter = Inter({
   display: "swap",
 });
 
+const plusJakartaSans = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
+  subsets: ["latin"],
+  weight: ["500", "600", "700", "800"],
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "TRIAXISMOF - Insightful MOF Screener",
+  title: "TRIAXIS-MOF — Insightful MOF Screener",
   description: "Advanced MOF Analysis and Screening Platform",
   icons: {
     icon: "/triaxismof.svg",
@@ -24,7 +38,8 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} h-full antialiased`}
+      suppressHydrationWarning
+      className={`${inter.variable} ${plusJakartaSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <head>
         {/* 3Dmol.js for molecular visualization */}
@@ -33,7 +48,7 @@ export default function RootLayout({
           async
         />
       </head>
-      <body className="min-h-full flex flex-col font-sans">{children}</body>
+      <body suppressHydrationWarning className="min-h-full flex flex-col font-sans bg-[#F7F9FC] text-slate-900 selection:bg-blue-100 selection:text-blue-900">{children}</body>
     </html>
   );
 }

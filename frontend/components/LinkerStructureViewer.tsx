@@ -3,7 +3,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Layers } from 'lucide-react';
+import { Loader2, Layers, Info, Zap, AlertTriangle } from 'lucide-react';
 
 interface StructureData {
   atoms: Array<{symbol: string, x: number, y: number, z: number}>;
@@ -209,31 +209,29 @@ const LinkerStructureViewer: React.FC<LinkerStructureViewerProps> = ({
   // Loading state
   if (loading) {
     return (
-      <Card className="p-8">
-        <div className="flex flex-col items-center justify-center gap-4">
-          <Loader2 className="w-8 h-8 animate-spin text-indigo-600" />
-          <p className="text-sm text-zinc-600">Analyzing structures...</p>
+      <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-10">
+        <div className="flex flex-col items-center justify-center gap-3">
+          <Loader2 className="w-7 h-7 animate-spin text-blue-600" />
+          <p className="text-sm font-medium text-slate-600">Analyzing molecular structures...</p>
         </div>
-      </Card>
+      </div>
     );
   }
 
   // No structures uploaded
   if (!freeStructure && !embeddedStructure) {
     return (
-      <Card className="p-8 bg-gradient-to-br from-zinc-50 to-slate-50">
-        <div className="text-center space-y-3">
-          <div className="mx-auto w-16 h-16 bg-zinc-100 rounded-full flex items-center justify-center">
-            <svg className="w-8 h-8 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-            </svg>
+      <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-10">
+        <div className="text-center space-y-2.5">
+          <div className="mx-auto w-12 h-12 bg-white border border-slate-200/80 rounded-xl flex items-center justify-center shadow-xs">
+            <Layers className="w-5 h-5 text-slate-400" />
           </div>
-          <h3 className="text-lg font-semibold text-zinc-700">No Structure Data</h3>
-          <p className="text-sm text-zinc-500">
-            Upload <strong>free + embedded XYZ files</strong> to view 3D structures
+          <h3 className="font-heading text-base font-bold text-slate-800">No Structure Data</h3>
+          <p className="text-xs text-slate-500">
+            Upload <strong className="font-semibold text-slate-700">free + embedded XYZ files</strong> to view 3D structures
           </p>
         </div>
-      </Card>
+      </div>
     );
   }
 
@@ -245,31 +243,38 @@ const LinkerStructureViewer: React.FC<LinkerStructureViewerProps> = ({
     const legendColors = legendLevels.map(val => deltaRToColor(val, deltaMin, deltaMax));
 
     return (
-      <div className="space-y-6">
-        {/* Header with Toggle Buttons */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-3 bg-gradient-to-r from-indigo-500 to-purple-600 px-4 py-2.5 rounded-xl shadow-lg">
-              <Layers className="w-5 h-5 text-white" />
-              <h4 className="text-sm font-bold text-white">Distortion Visualization</h4>
+      <div className="space-y-5">
+        {/* Header with Segmented Toggle */}
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-3.5 border-b border-slate-100">
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-200/70 flex items-center justify-center text-blue-600">
+              <Layers className="w-3.5 h-3.5" />
+            </div>
+            <div>
+              <h4 className="font-heading text-sm font-bold text-slate-900 tracking-tight">
+                Distortion Visualization
+              </h4>
+              <p className="text-[11px] text-slate-500">
+                Free vs. embedded linker displacement map
+              </p>
             </div>
           </div>
-          
-          {/* Modern Toggle Buttons */}
-          <div className="flex items-center gap-2 bg-gradient-to-r from-gray-100 to-gray-200 p-1.5 rounded-xl shadow-inner">
+
+          {/* Segmented Control */}
+          <div className="inline-flex items-center gap-1 bg-slate-100/90 border border-slate-200/80 p-1 rounded-xl">
             <button
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
                 setViewMode('sidebyside');
               }}
-              className={`px-5 py-2.5 text-sm font-semibold rounded-lg transition-all duration-300 flex items-center gap-2 no-scroll-jump ${
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all duration-200 flex items-center gap-1.5 cursor-pointer no-scroll-jump ${
                 viewMode === 'sidebyside'
-                  ? 'bg-white text-indigo-700 shadow-lg scale-105'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                  ? 'bg-white text-blue-700 shadow-xs ring-1 ring-slate-200/80'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
               </svg>
               Side-by-Side
@@ -280,13 +285,13 @@ const LinkerStructureViewer: React.FC<LinkerStructureViewerProps> = ({
                 e.stopPropagation();
                 setViewMode('overlay');
               }}
-              className={`px-5 py-2.5 text-sm font-semibold rounded-lg transition-all duration-300 flex items-center gap-2 no-scroll-jump ${
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all duration-200 flex items-center gap-1.5 cursor-pointer no-scroll-jump ${
                 viewMode === 'overlay'
-                  ? 'bg-white text-purple-700 shadow-lg scale-105'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                  ? 'bg-white text-blue-700 shadow-xs ring-1 ring-slate-200/80'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
               </svg>
               Overlay
@@ -295,32 +300,32 @@ const LinkerStructureViewer: React.FC<LinkerStructureViewerProps> = ({
         </div>
 
         {/* Visualization Container */}
-        <Card className="overflow-hidden shadow-xl">
-          <div className={`p-4 border-b ${viewMode === 'sidebyside' ? 'bg-gradient-to-r from-blue-50 to-cyan-50' : 'bg-gradient-to-r from-purple-50 to-pink-50'}`}>
-            <div className="flex items-center justify-between">
+        <Card className="overflow-hidden rounded-xl border border-slate-200/90 shadow-xs py-0 gap-0 ring-0">
+          <div className="px-4 py-3 border-b border-slate-200/80 bg-slate-50/80">
+            <div className="flex items-center justify-between gap-3">
               <div>
-                <h4 className={`text-sm font-bold ${viewMode === 'sidebyside' ? 'text-blue-900' : 'text-purple-900'}`}>
-                  {viewMode === 'sidebyside' ? '📊 Side-by-Side View' : '📊 Overlay View'}
+                <h4 className="font-heading text-xs font-bold text-slate-800">
+                  {viewMode === 'sidebyside' ? 'Side-by-Side View' : 'Overlay View'}
                 </h4>
-                <p className={`text-xs mt-1 ${viewMode === 'sidebyside' ? 'text-blue-600' : 'text-purple-600'}`}>
-                  {viewMode === 'sidebyside' 
-                    ? 'Free linker visually shifted (offset Y = +4.9 Å) • Calculations use same center'
-                    : 'Both structures at same center • Shows geometric distortion clearly'}
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {viewMode === 'sidebyside'
+                    ? 'Free linker visually shifted (offset Y = +4.9 Å) · Calculations use same center'
+                    : 'Both structures at same center · Highlights geometric distortion'}
                 </p>
               </div>
-              <Badge variant="outline" className="text-xs bg-white">
+              <Badge variant="outline" className="text-[11px] font-mono bg-white border-slate-200 text-slate-700 rounded-md px-2 py-0.5">
                 {embeddedStructure.num_atoms} atoms
               </Badge>
             </div>
           </div>
-          
+
           {/* 3D Viewer with Legend Overlay */}
           <div className="relative bg-white">
             {/* Side-by-side viewer */}
             {viewMode === 'sidebyside' && (
               <div 
                 ref={freeViewerRef} 
-                className="w-full h-[600px] bg-white"
+                className="w-full h-[560px] bg-white"
                 style={{ position: 'relative' }}
               />
             )}
@@ -329,75 +334,70 @@ const LinkerStructureViewer: React.FC<LinkerStructureViewerProps> = ({
             {viewMode === 'overlay' && (
               <div 
                 ref={overlayViewerRef} 
-                className="w-full h-[600px] bg-white"
+                className="w-full h-[560px] bg-white"
                 style={{ position: 'relative' }}
               />
             )}
             
             {/* Legend Overlay - Bottom Left */}
-            <div className="absolute bottom-4 left-4 bg-white/95 backdrop-blur-sm rounded-lg shadow-2xl p-4 border-2 border-indigo-200 max-w-xs">
-              <h5 className="text-xs font-bold text-zinc-800 mb-2 flex items-center gap-2">
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
-                </svg>
+            <div className="absolute bottom-4 left-4 bg-white/95 backdrop-blur-md rounded-xl shadow-lg shadow-slate-900/8 p-3.5 border border-slate-200/90 max-w-[250px]">
+              <h5 className="text-[11px] font-bold text-slate-800 mb-2 flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-blue-600" />
                 Atom-wise Displacement (Δr)
               </h5>
               
               {/* Viridis Gradient Bar */}
-              <div className="mb-2">
-                <div className="h-4 rounded-md shadow-inner" style={{
+              <div className="mb-2.5">
+                <div className="h-3 rounded-md ring-1 ring-inset ring-black/10" style={{
                   background: `linear-gradient(to right, ${legendColors.join(', ')})`
-                }}></div>
-                <div className="flex justify-between mt-1 text-[10px] text-zinc-600 font-mono">
+                }} />
+                <div className="flex justify-between mt-1 text-[10px] text-slate-600 font-mono tabular-nums">
                   <span>{deltaMin.toFixed(3)} Å</span>
                   <span>{deltaMax.toFixed(3)} Å</span>
                 </div>
               </div>
               
               {/* Structure Legend */}
-              <div className="space-y-1.5 mt-3 pt-3 border-t border-zinc-200">
+              <div className="space-y-1.5 pt-2.5 border-t border-slate-100">
                 <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full bg-gray-400 border border-gray-500"></div>
-                  <span className="text-[10px] text-zinc-700 font-medium">Free Linker (optimized)</span>
+                  <div className="w-2.5 h-2.5 rounded-full bg-slate-300 border border-slate-400 shrink-0" />
+                  <span className="text-[11px] text-slate-600 font-medium">Free Linker (optimized)</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full" style={{
+                  <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{
                     background: `linear-gradient(to right, ${legendColors[0]}, ${legendColors[legendColors.length-1]})`
-                  }}></div>
-                  <span className="text-[10px] text-zinc-700 font-medium">Embedded (colored by Δr)</span>
+                  }} />
+                  <span className="text-[11px] text-slate-600 font-medium">Embedded (colored by Δr)</span>
                 </div>
               </div>
             </div>
           </div>
           
           {/* Info Footer */}
-          <div className={`p-3 border-t text-center ${viewMode === 'sidebyside' ? 'bg-blue-50/50' : 'bg-purple-50/50'}`}>
-            <p className={`text-xs font-medium ${viewMode === 'sidebyside' ? 'text-blue-700' : 'text-purple-700'}`}>
+          <div className="px-4 py-2.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-center gap-1.5">
+            <Info className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+            <p className="text-[11px] font-medium text-slate-600">
               {viewMode === 'sidebyside'
-                ? 'ℹ️ Visual offset only for clarity • All calculations (RMSD, ΔE, bond/angle) use same center'
-                : 'ℹ️ Deviations show how MOF framework strains bond lengths and angles (RMSD, ΔLength, ΔAngle)'}
+                ? 'Visual offset only for clarity · All calculations (RMSD, ΔE, bond/angle) use same center'
+                : 'Deviations show how MOF framework strains bond lengths and angles (RMSD, ΔLength, ΔAngle)'}
             </p>
           </div>
         </Card>
 
         {/* Energy Info Card */}
-        <Card className="p-4 bg-gradient-to-r from-green-50 to-emerald-50 border-green-200">
-          <div className="flex items-start gap-3">
-            <div className="bg-green-100 p-2 rounded-lg">
-              <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
-            </div>
-            <div className="flex-1">
-              <p className="text-xs text-green-900 font-bold">
-                ΔE_conformational = E(embedded) - E(free)
-              </p>
-              <p className="text-xs text-green-700 mt-1">
-                Energy penalty for linker to fit into MOF framework. Lower values → easier synthesis.
-              </p>
-            </div>
+        <div className="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200/80 flex items-start gap-3">
+          <div className="w-8 h-8 rounded-lg bg-emerald-100/80 text-emerald-700 flex items-center justify-center shrink-0">
+            <Zap className="w-4 h-4" />
           </div>
-        </Card>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-mono font-bold text-emerald-950">
+              ΔE_conformational = E(embedded) - E(free)
+            </p>
+            <p className="text-xs text-emerald-800/80 mt-0.5 leading-relaxed">
+              Energy penalty for linker to fit into MOF framework. Lower values indicate easier synthesis.
+            </p>
+          </div>
+        </div>
       </div>
     );
   }
@@ -406,35 +406,36 @@ const LinkerStructureViewer: React.FC<LinkerStructureViewerProps> = ({
   if (embeddedStructure) {
     return (
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-bold text-zinc-800">Linker Structure</h3>
-          <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          <h3 className="font-heading text-sm font-bold text-slate-900">Linker Structure</h3>
+          <Badge className="bg-amber-50 text-amber-800 border border-amber-200/80 text-xs font-semibold shadow-none">
             {uploadMode === 'single_xyz' ? 'Mode 2: Single XYZ' : 'Mode 3: CIF Extract'}
           </Badge>
         </div>
 
-        <Card className="overflow-hidden">
-          <div className="bg-gradient-to-r from-green-50 to-emerald-50 p-4 border-b">
+        <Card className="overflow-hidden rounded-xl border border-slate-200/90 shadow-xs py-0 gap-0 ring-0">
+          <div className="bg-slate-50/80 px-4 py-3 border-b border-slate-200/80">
             <div className="flex items-center justify-between">
               <div>
-                <h4 className="text-sm font-bold text-green-900">Embedded Linker</h4>
-                <p className="text-xs text-green-600">Extracted from MOF</p>
+                <h4 className="font-heading text-xs font-bold text-slate-800">Embedded Linker</h4>
+                <p className="text-[11px] text-slate-500">Extracted from MOF</p>
               </div>
-              <Badge variant="outline" className="text-xs bg-white">
+              <Badge variant="outline" className="text-[11px] font-mono bg-white border-slate-200 text-slate-700 rounded-md">
                 {embeddedStructure.num_atoms} atoms
               </Badge>
             </div>
           </div>
           <div 
             ref={embeddedViewerRef} 
-            className="w-full h-[500px] bg-gradient-to-br from-slate-50 to-zinc-50"
+            className="w-full h-[500px] bg-white"
             style={{ position: 'relative' }}
           />
-          <div className="p-3 bg-amber-50/50 border-t text-center">
-            <p className="text-xs text-amber-700 font-medium">
-              {uploadMode === 'single_xyz' 
-                ? '⚠️ Auto-optimized to get free linker (less accurate)'
-                : '⚠️ Auto-extracted from CIF (may have errors)'}
+          <div className="px-4 py-2.5 bg-amber-50/70 border-t border-amber-200/60 flex items-center justify-center gap-1.5">
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+            <p className="text-xs text-amber-800 font-medium">
+              {uploadMode === 'single_xyz'
+                ? 'Auto-optimized to get free linker (less accurate)'
+                : 'Auto-extracted from CIF (may have errors)'}
             </p>
           </div>
         </Card>
