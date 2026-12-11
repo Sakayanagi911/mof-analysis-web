@@ -30,6 +30,8 @@ export const metadata: Metadata = {
   },
 };
 
+const extensionCleanupScript = `(function(){try{var a=['bis_skin_checked','bis_register'],c=0,m=2000;function s(e){if(!e||e.nodeType!==1||c>=m)return;for(var i=0;i<a.length;i++){if(e.hasAttribute(a[i])){e.removeAttribute(a[i]);c++;}}}function w(){var n=document.querySelectorAll('[bis_skin_checked],[bis_register]');for(var i=0;i<n.length;i++)s(n[i]);}w();var o=new MutationObserver(function(l){for(var i=0;i<l.length;i++)s(l[i].target);});o.observe(document.documentElement,{attributes:true,subtree:true,attributeFilter:a});document.addEventListener('DOMContentLoaded',w,{once:true});window.addEventListener('load',function(){w();setTimeout(function(){o.disconnect();},2000);},{once:true});}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -42,6 +44,7 @@ export default function RootLayout({
       className={`${inter.variable} ${plusJakartaSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <head>
+        <script dangerouslySetInnerHTML={{ __html: extensionCleanupScript }} />
         {/* 3Dmol.js for molecular visualization */}
         <script 
           src="https://3Dmol.csb.pitt.edu/build/3Dmol-min.js"

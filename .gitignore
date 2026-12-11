@@ -19,3 +19,8 @@ backend/venv/
 *.pem
 *.log
 .env*
+
+# --- LOCAL AI AGENT SKILLS ---
+.agents/
+.agent/
+skills-lock.json
