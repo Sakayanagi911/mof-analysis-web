@@ -209,16 +209,18 @@ const LinkerStructureViewer: React.FC<LinkerStructureViewerProps> = ({
 
   // Render single embedded structure (Mode 2 / Mode 3)
   useEffect(() => {
-    if (uploadMode === 'two_xyz' || freeStructure || !embeddedStructure) return;
+    if ((uploadMode === 'two_xyz' && freeStructure) || !embeddedStructure) return;
     if (typeof window === 'undefined' || !window.$3Dmol) return;
     if (!embeddedViewerRef.current) return;
+
+    const atoms = embeddedStructure.atoms;
+    if (!atoms || atoms.length === 0) return;
 
     const viewer = window.$3Dmol.createViewer(embeddedViewerRef.current, {
       backgroundColor: 'white',
       antialias: true
     });
 
-    const atoms = embeddedStructure.atoms;
     const cx = atoms.reduce((sum: number, a: any) => sum + a.x, 0) / atoms.length;
     const cy = atoms.reduce((sum: number, a: any) => sum + a.y, 0) / atoms.length;
     const cz = atoms.reduce((sum: number, a: any) => sum + a.z, 0) / atoms.length;

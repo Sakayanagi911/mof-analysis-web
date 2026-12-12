@@ -52,7 +52,7 @@ mof-analysis-web/
 │   │   ├── layout.tsx            # Root layout, Google Fonts, 3Dmol.js loader
 │   │   └── page.tsx              # Main TRIAXIS-MOF screening workbench
 │   ├── components/
-│   │   ├── LinkerStructureViewer.tsx  # Side-by-Side & Overlay 3D distortion viewer
+│   │   ├── LinkerStructureViewer.tsx  # 3D linker viewer (Side-by-Side, Overlay & single-structure)
 │   │   ├── MOF3DViewer.tsx            # Interactive CIF unit-cell 3D viewer
 │   │   └── ui/                        # Reusable shadcn/ui primitives
 │   └── public/
@@ -102,6 +102,16 @@ npm run dev
 
 Open **http://localhost:3000** in your browser.
 
+### 3. Environment Variables (Optional)
+
+By default, the frontend sends API requests to `http://localhost:8000`. To point the frontend at a custom or deployed FastAPI backend (for example on Vercel or in `frontend/.env.local`), set:
+
+```bash
+NEXT_PUBLIC_API_URL=https://your-backend-url.example.com
+```
+
+> **Note:** `NEXT_PUBLIC_API_BASE_URL` is also supported as a fallback if `NEXT_PUBLIC_API_URL` is not set.
+
 ---
 
 ## API Overview
@@ -122,7 +132,7 @@ Open **http://localhost:3000** in your browser.
 
 ## Troubleshooting
 
-- **`Database offline` / `SMILES mapping offline` in the browser console:** Make sure the FastAPI backend is running on `http://localhost:8000` before loading the frontend.
+- **`Database offline` / `SMILES mapping offline` in the browser console:** Make sure the FastAPI backend is running on `http://localhost:8000` (or verify that `NEXT_PUBLIC_API_URL` points to your reachable backend URL) before loading the frontend.
 - **`ModuleNotFoundError: No module named 'ase'`:** Ensure `requirements.txt` (including `ase` and `rdkit`) is installed in the active Python environment used to launch `uvicorn`.
 - **React hydration warnings caused by browser extensions (`bis_skin_checked`):** Certain privacy/VPN Chrome extensions inject `bis_skin_checked` attributes into the DOM prior to React hydration. The root layout includes pre-hydration cleanup and `suppressHydrationWarning`, and you can also test in an Incognito window if an extension continues modifying DOM nodes aggressively.
 

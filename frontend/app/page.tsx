@@ -986,7 +986,6 @@ export default function MOFScreening() {
                                   onMouseEnter={(e) => {
                                     const textEl = e.currentTarget.querySelector<HTMLElement>('.marquee-text');
                                     if (!textEl) return;
-                                    if (!textEl) return;
                                     const containerWidth = e.currentTarget.clientWidth;
                                     const textWidth = textEl.scrollWidth;
                                     
@@ -998,7 +997,6 @@ export default function MOFScreening() {
                                   }}
                                   onMouseLeave={(e) => {
                                     const textEl = e.currentTarget.querySelector<HTMLElement>('.marquee-text');
-                                    if (!textEl) return;
                                     if (!textEl) return;
                                     textEl.style.transform = 'translateX(0)';
                                     textEl.style.transition = 'transform 0.5s ease-out';
@@ -1013,7 +1011,6 @@ export default function MOFScreening() {
                                   onMouseEnter={(e) => {
                                     const textEl = e.currentTarget.querySelector<HTMLElement>('.marquee-text');
                                     if (!textEl) return;
-                                    if (!textEl) return;
                                     const containerWidth = e.currentTarget.clientWidth;
                                     const textWidth = textEl.scrollWidth;
                                     
@@ -1025,7 +1022,6 @@ export default function MOFScreening() {
                                   }}
                                   onMouseLeave={(e) => {
                                     const textEl = e.currentTarget.querySelector<HTMLElement>('.marquee-text');
-                                    if (!textEl) return;
                                     if (!textEl) return;
                                     textEl.style.transform = 'translateX(0)';
                                     textEl.style.transition = 'transform 0.5s ease-out';
