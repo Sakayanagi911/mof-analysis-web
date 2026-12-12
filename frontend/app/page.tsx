@@ -13,8 +13,11 @@ import { Badge } from "@/components/ui/badge";
 import MOF3DViewer from "@/components/MOF3DViewer";
 import LinkerStructureViewer from "@/components/LinkerStructureViewer";  // NEW: Import Linker Viewer
 
-// Backend base URL; set NEXT_PUBLIC_API_BASE_URL in Vercel/env to point at the FastAPI service.
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+// Backend base URL; NEXT_PUBLIC_API_URL is set per-environment in Vercel.
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL ??
+  process.env.NEXT_PUBLIC_API_BASE_URL ??
+  "http://localhost:8000";
 
 export default function MOFScreening() {
   const [showAbout, setShowAbout] = useState(false);
