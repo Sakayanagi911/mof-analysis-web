@@ -13,6 +13,9 @@ import { Badge } from "@/components/ui/badge";
 import MOF3DViewer from "@/components/MOF3DViewer";
 import LinkerStructureViewer from "@/components/LinkerStructureViewer";  // NEW: Import Linker Viewer
 
+// Backend base URL; set NEXT_PUBLIC_API_BASE_URL in Vercel/env to point at the FastAPI service.
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+
 export default function MOFScreening() {
   const [showAbout, setShowAbout] = useState(false);
   const scrollRef = useRef<number>(0);  // Track scroll position
@@ -142,13 +145,13 @@ export default function MOFScreening() {
   // REMOVED: concentrationMapping - tidak ada auto-fill
 
   useEffect(() => {
-    fetch("http://localhost:8000/get-prices")
+    fetch(`${API_BASE}/get-prices`)
       .then(res => res.json())
       .then(data => { if (data && !data.error) setPriceDb(data); })
       .catch(err => console.error("Database offline"));
     
     // Load SMILES mapping
-    fetch("http://localhost:8000/get-smiles-mapping")
+    fetch(`${API_BASE}/get-smiles-mapping`)
       .then(res => res.json())
       .then(data => { 
         if (data && !data.error) {
@@ -245,13 +248,9 @@ export default function MOFScreening() {
     // Only calculate if synthesis conditions are filled
     if (!formData.metal_name || !formData.smiles) {
       return {
-        mof_cost: 0,
-        storage_cost: 0,
-        q_energy: 0,
-        q_loss: 0,
-        e_stirr: 0,
-        e_tot: 0,
-        econ_feasible: false
+        mof_cost: 0, storage_cost: 0, q_energy: 0, q_loss: 0, e_stirr: 0, e_tot: 0, econ_feasible: false,
+        cp_linker: 0, linker_mw: 0, e_sensible_solvent: 0, e_sensible_additive: 0,
+        e_sensible_modulator: 0, e_sensible_metal: 0, e_sensible_linker: 0, e_sensible_total: 0
       };
     }
 
@@ -283,7 +282,7 @@ export default function MOFScreening() {
     });
 
     try {
-      const res = await fetch("http://localhost:8000/analyze", { method: "POST", body: data });
+      const res = await fetch(`${API_BASE}/analyze`, { method: "POST", body: data });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       
       const result = await res.json();
@@ -355,7 +354,7 @@ export default function MOFScreening() {
       });
 
       try {
-        const res = await fetch("http://localhost:8000/analyze", { method: "POST", body: data });
+        const res = await fetch(`${API_BASE}/analyze`, { method: "POST", body: data });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         
         const result = await res.json();
@@ -408,7 +407,7 @@ export default function MOFScreening() {
       });
 
       try {
-        const res = await fetch("http://localhost:8000/analyze", { method: "POST", body: data });
+        const res = await fetch(`${API_BASE}/analyze`, { method: "POST", body: data });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         
         const result = await res.json();
@@ -457,7 +456,7 @@ export default function MOFScreening() {
       });
 
       try {
-        const res = await fetch("http://localhost:8000/analyze", { method: "POST", body: data });
+        const res = await fetch(`${API_BASE}/analyze`, { method: "POST", body: data });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         
         const result = await res.json();
@@ -493,7 +492,9 @@ export default function MOFScreening() {
       xtb_available: true,
       stability_score: "Unknown",
       stability_level: 0,
-      upload_mode: "none"
+      upload_mode: "none",
+      free_structure: null,
+      embedded_structure: null
     };
   }, [freeLinkerFile, embeddedLinkerFile, file, formData.metal_name, formData.smiles, formData.pv, formData.gsa, formData.vsa, formData.lcd, formData.pld, formData.vf, formData.density]);
 
@@ -533,7 +534,7 @@ export default function MOFScreening() {
       const data = new FormData();
       data.append('file', file);
       
-      fetch("http://localhost:8000/api/structure/3d-view", {
+      fetch(`${API_BASE}/api/structure/3d-view`, {
         method: "POST",
         body: data
       })
@@ -980,7 +981,9 @@ export default function MOFScreening() {
                                 <div 
                                   className="text-[13px] font-semibold font-mono text-slate-900 mb-1 overflow-hidden relative"
                                   onMouseEnter={(e) => {
-                                    const textEl = e.currentTarget.querySelector('.marquee-text');
+                                    const textEl = e.currentTarget.querySelector<HTMLElement>('.marquee-text');
+                                    if (!textEl) return;
+                                    if (!textEl) return;
                                     const containerWidth = e.currentTarget.clientWidth;
                                     const textWidth = textEl.scrollWidth;
                                     
@@ -991,7 +994,9 @@ export default function MOFScreening() {
                                     }
                                   }}
                                   onMouseLeave={(e) => {
-                                    const textEl = e.currentTarget.querySelector('.marquee-text');
+                                    const textEl = e.currentTarget.querySelector<HTMLElement>('.marquee-text');
+                                    if (!textEl) return;
+                                    if (!textEl) return;
                                     textEl.style.transform = 'translateX(0)';
                                     textEl.style.transition = 'transform 0.5s ease-out';
                                   }}
@@ -1003,7 +1008,9 @@ export default function MOFScreening() {
                                 <div 
                                   className="text-xs font-medium text-blue-600 mb-1 overflow-hidden relative"
                                   onMouseEnter={(e) => {
-                                    const textEl = e.currentTarget.querySelector('.marquee-text');
+                                    const textEl = e.currentTarget.querySelector<HTMLElement>('.marquee-text');
+                                    if (!textEl) return;
+                                    if (!textEl) return;
                                     const containerWidth = e.currentTarget.clientWidth;
                                     const textWidth = textEl.scrollWidth;
                                     
@@ -1014,7 +1021,9 @@ export default function MOFScreening() {
                                     }
                                   }}
                                   onMouseLeave={(e) => {
-                                    const textEl = e.currentTarget.querySelector('.marquee-text');
+                                    const textEl = e.currentTarget.querySelector<HTMLElement>('.marquee-text');
+                                    if (!textEl) return;
+                                    if (!textEl) return;
                                     textEl.style.transform = 'translateX(0)';
                                     textEl.style.transition = 'transform 0.5s ease-out';
                                   }}
@@ -1062,7 +1071,8 @@ export default function MOFScreening() {
                     <div 
                       className="h-10 rounded-xl border border-slate-200/80 bg-slate-50/90 text-slate-600 font-medium text-[13px] cursor-default flex items-center px-3 overflow-hidden relative"
                       onMouseEnter={(e) => {
-                        const textEl = e.currentTarget.querySelector('.marquee-text');
+                        const textEl = e.currentTarget.querySelector<HTMLElement>('.marquee-text');
+                        if (!textEl) return;
                         const containerWidth = e.currentTarget.clientWidth - 24;
                         const textWidth = textEl.scrollWidth;
                         
@@ -1073,7 +1083,8 @@ export default function MOFScreening() {
                         }
                       }}
                       onMouseLeave={(e) => {
-                        const textEl = e.currentTarget.querySelector('.marquee-text');
+                        const textEl = e.currentTarget.querySelector<HTMLElement>('.marquee-text');
+                        if (!textEl) return;
                         textEl.style.transform = 'translateX(0)';
                         textEl.style.transition = 'transform 0.5s ease-out';
                       }}

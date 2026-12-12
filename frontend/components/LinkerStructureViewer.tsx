@@ -35,6 +35,7 @@ const LinkerStructureViewer: React.FC<LinkerStructureViewerProps> = ({
 }) => {
   const freeViewerRef = useRef<HTMLDivElement>(null);  // For side-by-side view
   const overlayViewerRef = useRef<HTMLDivElement>(null);  // For overlay view
+  const embeddedViewerRef = useRef<HTMLDivElement>(null);  // For single embedded view
   const [viewMode, setViewMode] = React.useState<'sidebyside' | 'overlay'>('sidebyside');
 
   // Helper function: Map delta_r value to viridis color (matches notebook)
@@ -205,6 +206,43 @@ const LinkerStructureViewer: React.FC<LinkerStructureViewerProps> = ({
       viewer.zoom(1.0);
     }
   }, [freeStructure, embeddedStructure, uploadMode, viewMode]);
+
+  // Render single embedded structure (Mode 2 / Mode 3)
+  useEffect(() => {
+    if (uploadMode === 'two_xyz' || freeStructure || !embeddedStructure) return;
+    if (typeof window === 'undefined' || !window.$3Dmol) return;
+    if (!embeddedViewerRef.current) return;
+
+    const viewer = window.$3Dmol.createViewer(embeddedViewerRef.current, {
+      backgroundColor: 'white',
+      antialias: true
+    });
+
+    const atoms = embeddedStructure.atoms;
+    const cx = atoms.reduce((sum: number, a: any) => sum + a.x, 0) / atoms.length;
+    const cy = atoms.reduce((sum: number, a: any) => sum + a.y, 0) / atoms.length;
+    const cz = atoms.reduce((sum: number, a: any) => sum + a.z, 0) / atoms.length;
+
+    let xyz = `${atoms.length}\nembedded_centered\n`;
+    for (const atom of atoms) {
+      xyz += `${atom.symbol} ${(atom.x - cx).toFixed(6)} ${(atom.y - cy).toFixed(6)} ${(atom.z - cz).toFixed(6)}\n`;
+    }
+
+    viewer.addModel(xyz, 'xyz');
+
+    if (embeddedStructure.delta_r && embeddedStructure.delta_r_min !== undefined && embeddedStructure.delta_r_max !== undefined) {
+      for (let i = 0; i < embeddedStructure.delta_r.length; i++) {
+        const color = deltaRToColor(embeddedStructure.delta_r[i], embeddedStructure.delta_r_min, embeddedStructure.delta_r_max);
+        viewer.setStyle({ model: 0, index: i }, { stick: { radius: 0.18, color }, sphere: { radius: 0.35, color } });
+      }
+    } else {
+      viewer.setStyle({ model: 0 }, { stick: { radius: 0.18, colorscheme: 'Jmol' }, sphere: { radius: 0.35, colorscheme: 'Jmol' } });
+    }
+
+    viewer.zoomTo();
+    viewer.render();
+    viewer.zoom(1.0);
+  }, [freeStructure, embeddedStructure, uploadMode]);
 
   // Loading state
   if (loading) {
