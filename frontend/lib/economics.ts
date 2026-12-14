@@ -25,7 +25,7 @@ export interface PriceDatabase {
 
 interface PrecomputedCpEntry {
   verified_cp: number | null;
-  joback_poly: [number, number, number, number] | null;
+  joback_poly: number[] | null;
   delta_cp: number;
   mw: number;
 }
@@ -185,13 +185,12 @@ export function lookupPrecomputedCp(smiles: string, temperatureC: number): { cp:
   if (entry.verified_cp !== null) return { cp: entry.verified_cp, mw: entry.mw };
 
   const T = temperatureC + 273.15;
-  let cpJoback = 200.0;
-  if (entry.joback_poly) {
+  if (entry.joback_poly && entry.joback_poly.length === 4) {
     const [a, b, c, d] = entry.joback_poly;
     const raw = a + b * T + c * T ** 2 + d * T ** 3;
     if (raw > 0) return { cp: raw + entry.delta_cp, mw: entry.mw };
   }
-  return { cp: cpJoback, mw: entry.mw };
+  return { cp: 200.0, mw: entry.mw };
 }
 
 function getPrice(category: "metals" | "solvents" | "additives" | "modulators", name: string, fallback: number): number {

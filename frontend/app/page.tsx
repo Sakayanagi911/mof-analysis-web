@@ -11,13 +11,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import MOF3DViewer from "@/components/MOF3DViewer";
-import LinkerStructureViewer from "@/components/LinkerStructureViewer";  // NEW: Import Linker Viewer
-
-// Backend base URL; NEXT_PUBLIC_API_URL is set per-environment in Vercel.
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL ??
-  process.env.NEXT_PUBLIC_API_BASE_URL ??
-  "http://localhost:8000";
+import LinkerStructureViewer from "@/components/LinkerStructureViewer";
+import {
+  PRICE_DATABASE,
+  calculateWug,
+  calculateWuv,
+  lookupPrecomputedCp,
+  calculateCostAndEnergyLocal,
+  parseCifClient,
+  type ClientStructure3D,
+} from "@/lib/economics";
+import { warmGateway, fetchCustomCp, runXtbJob, type StructureAnalysisResult } from "@/lib/apiClient";
 
 export default function MOFScreening() {
   const [showAbout, setShowAbout] = useState(false);
@@ -103,12 +107,7 @@ export default function MOFScreening() {
   const [file, setFile] = useState<File | null>(null);  // CIF for 3D visualization
   const [freeLinkerFile, setFreeLinkerFile] = useState<File | null>(null);  // NEW: Free linker XYZ
   const [embeddedLinkerFile, setEmbeddedLinkerFile] = useState<File | null>(null);  // NEW: Embedded linker XYZ
-  const [price_db, setPriceDb] = useState<any>({ 
-    metals: {}, 
-    solvents: {}, 
-    additives: {}, 
-    modulators: {} 
-  });
+  const price_db = PRICE_DATABASE;
 
   const [showMetalList, setShowMetalList] = useState(false);
   const [showSmilesDropdown, setShowSmilesDropdown] = useState(false);
@@ -144,26 +143,10 @@ export default function MOFScreening() {
     temperature: "85"   // FATQID temperature
   });
 
-  const [smilesMapping, setSmilesMapping] = useState<any>({});
-  // REMOVED: concentrationMapping - tidak ada auto-fill
+  const smilesMapping = PRICE_DATABASE.smiles_mapping.mapping;
 
   useEffect(() => {
-    fetch(`${API_BASE}/get-prices`)
-      .then(res => res.json())
-      .then(data => { if (data && !data.error) setPriceDb(data); })
-      .catch(err => console.error("Database offline"));
-    
-    // Load SMILES mapping
-    fetch(`${API_BASE}/get-smiles-mapping`)
-      .then(res => res.json())
-      .then(data => { 
-        if (data && !data.error) {
-          setSmilesMapping(data.mapping || {});
-        }
-      })
-      .catch(err => console.error("SMILES mapping offline"));
-    
-    // REMOVED: Load concentration mapping - user input manual
+    warmGateway();
   }, []);
 
   // Auto-fill Linker Name dari SMILES - gunakan Name1 sebagai prioritas
@@ -190,7 +173,6 @@ export default function MOFScreening() {
 
   // Separate calculation functions for different sections
   const calculateHydrogenMetrics = useCallback(() => {
-    // Jika ada geometric factor yang 0 atau kosong, return 0 untuk semua
     const f_pv = parseFloat(formData.pv) || 0;
     const f_gsa = parseFloat(formData.gsa) || 0;
     const f_vsa = parseFloat(formData.vsa) || 0;
@@ -198,47 +180,9 @@ export default function MOFScreening() {
     const f_pld = parseFloat(formData.pld) || 0;
     const f_density = parseFloat(formData.density) || 0;
     const f_vf = parseFloat(formData.vf) || 0;
-    const valid_vf = f_vf > 1.0 ? f_vf / 100.0 : f_vf;
 
-    // Calculate WUG using the correct polynomial equation (4-1)
-    const p = f_density;
-    const GSA = f_gsa;
-    const VSA = f_vsa;
-    const VF = valid_vf;
-    const PV = f_pv;
-    const LCD = f_lcd;
-    const PLD = f_pld;
-
-    const wug = (
-      -4.47194 + (1.77349 * p) + (0.000511149 * GSA) + (0.00163429 * VSA) + 
-      (3.92696 * VF) + (5.59522 * PV) - (0.0764434 * LCD) + (0.262302 * PLD) - 
-      (0.163317 * (p**2)) - (0.00133171 * p * GSA) + (7.69048e-5 * p * VSA) - 
-      (2.66592 * p * VF) + (2.45092 * p * PV) + (0.089082 * p * LCD) - 
-      (0.0975448 * p * PLD) - (4.1166e-8 * (GSA**2)) - (1.15768e-7 * GSA * VSA) + 
-      (0.00280453 * GSA * VF) - (2.35326e-5 * GSA * PV) + (8.39123e-6 * GSA * LCD) - 
-      (3.89128e-6 * GSA * PLD) + (2.21456e-7 * (VSA**2)) - (0.00231186 * VSA * VF) - 
-      (0.00180075 * VSA * PV) + (4.34998e-6 * VSA * LCD) + (1.65433e-5 * VSA * PLD) + 
-      (4.52648 * (VF**2)) - (3.82519 * VF * PV) - (0.0639716 * VF * LCD) - 
-      (0.283064 * VF * PLD) - (0.0213098 * (PV**2)) + (0.000824477 * PV * LCD) + 
-      (0.00253194 * PV * PLD) + (0.000521033 * (LCD**2)) + (0.000700743 * LCD * PLD) - 
-      (0.000244913 * (PLD**2))
-    );
-
-    // Calculate WUV using the correct polynomial equation (4-2)
-    const wuv = (
-      -49.6238 + (17.4843 * p) - (0.000310481 * GSA) + (0.0214365 * VSA) + 
-      (32.4082 * VF) + (14.1933 * PV) + (0.0660557 * LCD) + (1.66494 * PLD) - 
-      (1.79789 * (p**2)) - (0.00754047 * p * GSA) - (0.0012505 * p * VSA) - 
-      (22.99 * p * VF) + (69.0864 * p * PV) + (0.861169 * p * LCD) - 
-      (0.523851 * p * PLD) + (1.51676e-7 * (GSA**2)) + (3.18358e-7 * GSA * VSA) + 
-      (0.0145422 * GSA * VF) - (5.75705e-5 * GSA * PV) + (0.000157672 * GSA * LCD) - 
-      (2.93554e-5 * GSA * PLD) + (7.11672e-7 * (VSA**2)) - (0.0162344 * VSA * VF) - 
-      (0.0208807 * VSA * PV) + (3.334e-5 * VSA * LCD) + (0.000196064 * VSA * PLD) + 
-      (44.1803 * (VF**2)) - (14.2407 * VF * PV) - (1.95209 * VF * LCD) - 
-      (2.23509 * VF * PLD) - (0.0384937 * (PV**2)) - (0.00185746 * PV * LCD) + 
-      (0.0410538 * PV * PLD) + (0.00735029 * (LCD**2)) + (0.00119741 * LCD * PLD) + 
-      (0.00386859 * (PLD**2))
-    );
+    const wug = calculateWug(f_density, f_gsa, f_vsa, f_vf, f_pv, f_lcd, f_pld);
+    const wuv = calculateWuv(f_density, f_gsa, f_vsa, f_vf, f_pv, f_lcd, f_pld);
 
     return {
       gravimetric_h2: Math.max(0, wug),
@@ -247,8 +191,37 @@ export default function MOFScreening() {
     };
   }, [formData.pv, formData.gsa, formData.vsa, formData.lcd, formData.pld, formData.density, formData.vf]);
 
-  const calculateCostAndEnergy = useCallback(async () => {
-    // Only calculate if synthesis conditions are filled
+  const buildScreeningInput = useCallback(() => ({
+    pv: parseFloat(formData.pv) || 0,
+    gsa: parseFloat(formData.gsa) || 0,
+    vsa: parseFloat(formData.vsa) || 0,
+    lcd: parseFloat(formData.lcd) || 0,
+    pld: parseFloat(formData.pld) || 0,
+    vf: parseFloat(formData.vf) || 0,
+    density: parseFloat(formData.density) || 0,
+    metal_name: formData.metal_name,
+    metal_mass: parseFloat(formData.metal_mass) || 0,
+    linker_mass: parseFloat(formData.linker_mass) || 0,
+    product_mass: parseFloat(formData.product_mass) || 0,
+    smiles: formData.smiles,
+    solvent_name: formData.solvent_name || "-",
+    solvent_volume: parseFloat(formData.solvent_volume) || 0,
+    additive_name: formData.additive_name || "-",
+    additive_volume: parseFloat(formData.additive_volume) || 0,
+    modulator_name: formData.modulator_name || "-",
+    modulator_volume: parseFloat(formData.modulator_volume) || 0,
+    modulator_concentration: parseFloat(formData.modulator_concentration) || 100.0,
+    reaction_time: parseFloat(formData.reaction_time) || 24,
+    temperature: parseFloat(formData.temperature) || 120,
+  }), [
+    formData.metal_name, formData.smiles, formData.metal_mass, formData.linker_mass,
+    formData.solvent_name, formData.solvent_volume, formData.additive_name, formData.additive_volume,
+    formData.modulator_name, formData.modulator_volume, formData.modulator_concentration, formData.product_mass,
+    formData.reaction_time, formData.temperature,
+    formData.pv, formData.gsa, formData.vsa, formData.lcd, formData.pld, formData.vf, formData.density
+  ]);
+
+  const calculateCostAndEnergy = useCallback(async (signal?: AbortSignal) => {
     if (!formData.metal_name || !formData.smiles) {
       return {
         mof_cost: 0, storage_cost: 0, q_energy: 0, q_loss: 0, e_stirr: 0, e_tot: 0, econ_feasible: false,
@@ -256,249 +229,59 @@ export default function MOFScreening() {
         e_sensible_modulator: 0, e_sensible_metal: 0, e_sensible_linker: 0, e_sensible_total: 0
       };
     }
+    const input = buildScreeningInput();
+    const cachedCp = lookupPrecomputedCp(input.smiles, input.temperature);
+    if (cachedCp) return calculateCostAndEnergyLocal(input, cachedCp);
 
+    const remoteCp = await fetchCustomCp(input.smiles, input.temperature, signal);
+    return calculateCostAndEnergyLocal(input, remoteCp);
+  }, [formData.metal_name, formData.smiles, buildScreeningInput]);
+
+  const calculateStructureAnalysis = useCallback(async (
+    onStatus: (statusText: string) => void,
+    signal?: AbortSignal
+  ): Promise<StructureAnalysisResult> => {
     const data = new FormData();
-    
-    // Add synthesis condition fields
-    const synthesisFields = {
-      'metal_name': formData.metal_name,
-      'metal_mass': formData.metal_mass || "0",
-      'smiles': formData.smiles,
-      'linker_mass': formData.linker_mass || "0",
-      'solvent_name': formData.solvent_name || "-",
-      'solvent_volume': formData.solvent_volume || "0",
-      'additive_name': formData.additive_name || "-",
-      'additive_volume': formData.additive_volume || "0",
-      'modulator_name': formData.modulator_name || "-",
-      'modulator_volume': formData.modulator_volume || "0",
-      'modulator_concentration': formData.modulator_concentration || "100.0",  // NEW: Send concentration
-      'product_mass': formData.product_mass || "0",
-      'reaction_time': formData.reaction_time || "24",
-      'temperature': formData.temperature || "120",
-      // Add geometric factors for calculation
-      'pv': formData.pv, 'gsa': formData.gsa, 'vsa': formData.vsa,
-      'lcd': formData.lcd, 'pld': formData.pld, 'vf': formData.vf, 'density': formData.density
-    };
+    let uploadMode = "none";
 
-    Object.entries(synthesisFields).forEach(([key, value]) => {
-      data.append(key, String(value));
-    });
-
-    try {
-      const res = await fetch(`${API_BASE}/analyze`, { method: "POST", body: data });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      
-      const result = await res.json();
-      if (result.status === "success") {
-        return {
-          mof_cost: result.results.mof_cost || 0,
-          storage_cost: result.results.storage_cost || 0,
-          q_energy: result.results.q_energy || 0,
-          q_loss: result.results.q_loss || 0,
-          e_stirr: result.results.e_stirr || 0,
-          e_tot: result.results.e_tot || 0,
-          econ_feasible: result.results.econ_feasible || false,
-          // Energy details for table
-          cp_linker: result.results.cp_linker || 0,
-          linker_mw: result.results.linker_mw || 0,
-          e_sensible_solvent: result.results.e_sensible_solvent || 0,
-          e_sensible_additive: result.results.e_sensible_additive || 0,
-          e_sensible_modulator: result.results.e_sensible_modulator || 0,
-          e_sensible_metal: result.results.e_sensible_metal || 0,
-          e_sensible_linker: result.results.e_sensible_linker || 0,
-          e_sensible_total: result.results.e_sensible_total || 0
-        };
-      }
-    } catch (err) {
-      console.error("Cost/Energy calculation failed:", err);
-    }
-
-    return {
-      mof_cost: 0, storage_cost: 0, q_energy: 0, q_loss: 0, e_stirr: 0, e_tot: 0, econ_feasible: false,
-      cp_linker: 0, linker_mw: 0, e_sensible_solvent: 0, e_sensible_additive: 0, 
-      e_sensible_modulator: 0, e_sensible_metal: 0, e_sensible_linker: 0, e_sensible_total: 0
-    };
-  }, [
-    formData.metal_name, formData.smiles, formData.metal_mass, formData.linker_mass,
-    formData.solvent_name, formData.solvent_volume, formData.additive_name, formData.additive_volume,
-    formData.modulator_name, formData.modulator_volume, formData.modulator_concentration, formData.product_mass,  // Added concentration
-    formData.reaction_time, formData.temperature,
-    formData.pv, formData.gsa, formData.vsa, formData.lcd, formData.pld, formData.vf, formData.density
-  ]);
-
-  const calculateStructureAnalysis = useCallback(async () => {
-    // THREE MODES:
-    // Mode 1 (BEST): freeLinkerFile + embeddedLinkerFile → Two XYZ analysis
-    // Mode 2: embeddedLinkerFile only → Auto-optimize 
-    // Mode 3: file (CIF) only → Auto-extract + optimize (less accurate)
-    
-    // Check if we have two XYZ files (Mode 1 - BEST)
     if (freeLinkerFile && embeddedLinkerFile) {
-      const data = new FormData();
-      data.append('file_free', freeLinkerFile);
-      data.append('file_embedded', embeddedLinkerFile);
-      
-      // Add minimal required fields
-      data.append('metal_name', formData.metal_name || "Cu");
-      data.append('smiles', formData.smiles || "O=C(O)c1ccc(cc1)C(=O)O");
-      data.append('pv', formData.pv); data.append('gsa', formData.gsa); data.append('vsa', formData.vsa);
-      data.append('lcd', formData.lcd); data.append('pld', formData.pld); data.append('vf', formData.vf); 
-      data.append('density', formData.density);
-      
-      // Add default values for other required fields
-      ['metal_mass', 'linker_mass', 'product_mass', 'reaction_time', 'temperature'].forEach(field => {
-        data.append(field, "0");
-      });
-      ['solvent_name', 'additive_name', 'modulator_name'].forEach(field => {
-        data.append(field, "-");
-      });
-      ['solvent_volume', 'additive_volume', 'modulator_volume'].forEach(field => {
-        data.append(field, "0");
-      });
-
-      try {
-        const res = await fetch(`${API_BASE}/analyze`, { method: "POST", body: data });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        
-        const result = await res.json();
-        if (result.status === "success") {
-          console.log('✅ Two XYZ API response:', result.results);
-          console.log('📊 free_structure:', result.results.free_structure);
-          console.log('📊 embedded_structure:', result.results.embedded_structure);
-          
-          return {
-            conformational_energy_kcal: result.results.conformational_energy_kcal || 0.0,
-            rmsd_final_angstrom: result.results.rmsd_final_angstrom || 0.0,
-            me_delta_length_angstrom: result.results.me_delta_length_angstrom || 0.0,
-            me_delta_angle_deg: result.results.me_delta_angle_deg || 0.0,
-            structure_status: result.results.structure_status || "Two XYZ files analyzed",
-            structure_feasible: result.results.structure_feasible,
-            xtb_available: result.results.xtb_available || true,
-            stability_score: result.results.stability_score || "Unknown",
-            stability_level: result.results.stability_level || 0,
-            upload_mode: result.results.upload_mode || "two_xyz",
-            free_structure: result.results.free_structure,
-            embedded_structure: result.results.embedded_structure
-          };
-        }
-      } catch (err) {
-        console.error("Two XYZ analysis failed:", err);
-      }
+      uploadMode = "two_xyz";
+      data.append("file_free", freeLinkerFile);
+      data.append("file_embedded", embeddedLinkerFile);
+    } else if (embeddedLinkerFile) {
+      uploadMode = "single_xyz";
+      data.append("file_embedded", embeddedLinkerFile);
+    } else if (file && file.name.endsWith(".cif")) {
+      uploadMode = "cif";
+      data.append("file", file);
+    } else {
+      return {
+        conformational_energy_kcal: 0.0,
+        rmsd_final_angstrom: 0.0,
+        me_delta_length_angstrom: 0.0,
+        me_delta_angle_deg: 0.0,
+        structure_status: "No structure file uploaded",
+        structure_feasible: null,
+        xtb_available: true,
+        stability_score: "Unknown",
+        stability_level: 0,
+        upload_mode: "none",
+        free_structure: null,
+        embedded_structure: null
+      };
     }
-    
-    // Mode 2: Single embedded XYZ (auto-optimize)
-    if (embeddedLinkerFile) {
-      const data = new FormData();
-      data.append('file_embedded', embeddedLinkerFile);
-      
-      // Add minimal required fields
-      data.append('metal_name', formData.metal_name || "Cu");
-      data.append('smiles', formData.smiles || "O=C(O)c1ccc(cc1)C(=O)O");
-      data.append('pv', formData.pv); data.append('gsa', formData.gsa); data.append('vsa', formData.vsa);
-      data.append('lcd', formData.lcd); data.append('pld', formData.pld); data.append('vf', formData.vf); 
-      data.append('density', formData.density);
-      
-      // Add default values
-      ['metal_mass', 'linker_mass', 'product_mass', 'reaction_time', 'temperature'].forEach(field => {
-        data.append(field, "0");
-      });
-      ['solvent_name', 'additive_name', 'modulator_name'].forEach(field => {
-        data.append(field, "-");
-      });
-      ['solvent_volume', 'additive_volume', 'modulator_volume'].forEach(field => {
-        data.append(field, "0");
-      });
 
-      try {
-        const res = await fetch(`${API_BASE}/analyze`, { method: "POST", body: data });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        
-        const result = await res.json();
-        if (result.status === "success") {
-          return {
-            conformational_energy_kcal: result.results.conformational_energy_kcal || 0.0,
-            rmsd_final_angstrom: result.results.rmsd_final_angstrom || 0.0,
-            me_delta_length_angstrom: result.results.me_delta_length_angstrom || 0.0,
-            me_delta_angle_deg: result.results.me_delta_angle_deg || 0.0,
-            structure_status: result.results.structure_status || "Single XYZ analyzed",
-            structure_feasible: result.results.structure_feasible,
-            xtb_available: result.results.xtb_available || true,
-            stability_score: result.results.stability_score || "Unknown",
-            stability_level: result.results.stability_level || 0,
-            upload_mode: result.results.upload_mode || "single_xyz",
-            free_structure: result.results.free_structure,
-            embedded_structure: result.results.embedded_structure
-          };
-        }
-      } catch (err) {
-        console.error("Single XYZ analysis failed:", err);
-      }
-    }
-    
-    // Mode 3: CIF file (auto-extract, less accurate)
-    if (file && file.name.endsWith('.cif')) {
-      const data = new FormData();
-      data.append('file', file);
-      
-      // Add minimal required fields
-      data.append('metal_name', formData.metal_name || "Cu");
-      data.append('smiles', formData.smiles || "O=C(O)c1ccc(cc1)C(=O)O");
-      data.append('pv', formData.pv); data.append('gsa', formData.gsa); data.append('vsa', formData.vsa);
-      data.append('lcd', formData.lcd); data.append('pld', formData.pld); data.append('vf', formData.vf); 
-      data.append('density', formData.density);
-      
-      // Add default values
-      ['metal_mass', 'linker_mass', 'product_mass', 'reaction_time', 'temperature'].forEach(field => {
-        data.append(field, "0");
-      });
-      ['solvent_name', 'additive_name', 'modulator_name'].forEach(field => {
-        data.append(field, "-");
-      });
-      ['solvent_volume', 'additive_volume', 'modulator_volume'].forEach(field => {
-        data.append(field, "0");
-      });
+    // Minimal fields for legacy /analyze fallback compatibility
+    data.append("metal_name", formData.metal_name || "Cu");
+    data.append("smiles", formData.smiles || "O=C(O)c1ccc(cc1)C(=O)O");
+    data.append("pv", formData.pv); data.append("gsa", formData.gsa); data.append("vsa", formData.vsa);
+    data.append("lcd", formData.lcd); data.append("pld", formData.pld); data.append("vf", formData.vf);
+    data.append("density", formData.density);
+    ["metal_mass", "linker_mass", "product_mass", "reaction_time", "temperature"].forEach((k) => data.append(k, "0"));
+    ["solvent_name", "additive_name", "modulator_name"].forEach((k) => data.append(k, "-"));
+    ["solvent_volume", "additive_volume", "modulator_volume"].forEach((k) => data.append(k, "0"));
 
-      try {
-        const res = await fetch(`${API_BASE}/analyze`, { method: "POST", body: data });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        
-        const result = await res.json();
-        if (result.status === "success") {
-          return {
-            conformational_energy_kcal: result.results.conformational_energy_kcal || 0.0,
-            rmsd_final_angstrom: result.results.rmsd_final_angstrom || 0.0,
-            me_delta_length_angstrom: result.results.me_delta_length_angstrom || 0.0,
-            me_delta_angle_deg: result.results.me_delta_angle_deg || 0.0,
-            structure_status: result.results.structure_status || "CIF analyzed",
-            structure_feasible: result.results.structure_feasible,
-            xtb_available: result.results.xtb_available || true,
-            stability_score: result.results.stability_score || "Unknown",
-            stability_level: result.results.stability_level || 0,
-            upload_mode: result.results.upload_mode || "cif",
-            free_structure: result.results.free_structure,
-            embedded_structure: result.results.embedded_structure
-          };
-        }
-      } catch (err) {
-        console.error("CIF analysis failed:", err);
-      }
-    }
-    
-    // No files uploaded
-    return {
-      conformational_energy_kcal: 0.0,
-      rmsd_final_angstrom: 0.0,
-      me_delta_length_angstrom: 0.0,
-      me_delta_angle_deg: 0.0,
-      structure_status: "No structure file uploaded",
-      structure_feasible: null,
-      xtb_available: true,
-      stability_score: "Unknown",
-      stability_level: 0,
-      upload_mode: "none",
-      free_structure: null,
-      embedded_structure: null
-    };
+    return runXtbJob(data, uploadMode, onStatus, signal);
   }, [freeLinkerFile, embeddedLinkerFile, file, formData.metal_name, formData.smiles, formData.pv, formData.gsa, formData.vsa, formData.lcd, formData.pld, formData.vf, formData.density]);
 
   // State for different calculation results
@@ -512,59 +295,40 @@ export default function MOFScreening() {
     e_sensible_modulator: 0, e_sensible_metal: 0, e_sensible_linker: 0, e_sensible_total: 0
   });
   
-  const [structureResults, setStructureResults] = useState({
+  const [structureResults, setStructureResults] = useState<StructureAnalysisResult>({
     conformational_energy_kcal: 0.0, rmsd_final_angstrom: 0.0, 
     me_delta_length_angstrom: 0.0, me_delta_angle_deg: 0.0,
     structure_status: "No structure files uploaded", structure_feasible: null, xtb_available: true,
     stability_score: "Unknown", stability_level: 0, upload_mode: "none",
-    free_structure: null as any, embedded_structure: null as any
+    free_structure: null, embedded_structure: null
   });
   
-  const [structure3D, setStructure3D] = useState<any>(null);  // NEW: For 3D visualization
-  const [loading3D, setLoading3D] = useState(false);  // NEW: Loading state for 3D
+  const [structure3D, setStructure3D] = useState<ClientStructure3D | null>(null);
+  const [loading3D, setLoading3D] = useState(false);
 
   const [loadingStates, setLoadingStates] = useState({
     hydrogen: false, costEnergy: false, structure: false
   });
   
-  // NEW: Fetch 3D visualization when CIF file is uploaded
+  // Client-side 3D CIF parsing (0ms, zero backend call)
   useEffect(() => {
-    console.log("📂 File changed:", file?.name, "Type:", file?.type);
-    
-    if (file && file.name.endsWith('.cif')) {
-      console.log("✅ CIF file detected, fetching 3D data...");
+    let active = true;
+    if (file && file.name.endsWith(".cif")) {
       setLoading3D(true);
-      const data = new FormData();
-      data.append('file', file);
-      
-      fetch(`${API_BASE}/api/structure/3d-view`, {
-        method: "POST",
-        body: data
-      })
-        .then(res => {
-          console.log("📡 Response status:", res.status);
-          return res.json();
+      file.text()
+        .then((text) => {
+          if (active) setStructure3D(parseCifClient(text));
         })
-        .then(result => {
-          console.log("📦 3D data received:", result);
-          if (result.status === "success") {
-            setStructure3D(result);
-            console.log("✅ 3D structure set successfully");
-          } else {
-            console.error("❌ API returned error:", result);
-          }
-        })
-        .catch(err => {
-          console.error("❌ 3D visualization failed:", err);
+        .catch(() => {
+          if (active) setStructure3D(null);
         })
         .finally(() => {
-          setLoading3D(false);
-          console.log("🏁 3D loading finished");
+          if (active) setLoading3D(false);
         });
     } else {
-      console.log("ℹ️ No CIF file, clearing 3D structure");
       setStructure3D(null);
     }
+    return () => { active = false; };
   }, [file]);
 
   // Real-time calculation effects for different sections
@@ -575,40 +339,65 @@ export default function MOFScreening() {
     setHydrogenMetrics(metrics);
   }, [calculateHydrogenMetrics]);
 
-  // 2. Cost & Energy - API call with debounce for synthesis conditions
+  // 2. Cost & Energy - 0ms local via precomputed Cp, remote fallback only for unknown custom SMILES
   useEffect(() => {
-    if (formData.metal_name && formData.smiles) {
-      setLoadingStates(prev => ({ ...prev, costEnergy: true }));
-      const timer = setTimeout(async () => {
-        const results = await calculateCostAndEnergy();
-        console.log("💰 Cost Analysis Results:", results);
-        setCostEnergyResults(results);
-        setLoadingStates(prev => ({ ...prev, costEnergy: false }));
-      }, 500); // 500ms debounce for cost/energy
-      return () => clearTimeout(timer);
-    } else {
-      // Reset when required fields are empty
-      console.log("❌ Cost Analysis Reset - missing metal_name or smiles:", { metal_name: formData.metal_name, smiles: formData.smiles });
+    if (!formData.metal_name || !formData.smiles) {
       setCostEnergyResults({
         mof_cost: 0, storage_cost: 0, q_energy: 0, q_loss: 0, e_stirr: 0, e_tot: 0, econ_feasible: false,
-        cp_linker: 0, linker_mw: 0, e_sensible_solvent: 0, e_sensible_additive: 0, 
+        cp_linker: 0, linker_mw: 0, e_sensible_solvent: 0, e_sensible_additive: 0,
         e_sensible_modulator: 0, e_sensible_metal: 0, e_sensible_linker: 0, e_sensible_total: 0
       });
+      return;
     }
-  }, [calculateCostAndEnergy]);
 
-  // 3. Structure Analysis - API call when files change
+    const controller = new AbortController();
+    const isPrecomputed = lookupPrecomputedCp(formData.smiles, parseFloat(formData.temperature) || 120) !== null;
+    if (!isPrecomputed) setLoadingStates((prev) => ({ ...prev, costEnergy: true }));
+
+    const timer = setTimeout(async () => {
+      try {
+        const results = await calculateCostAndEnergy(controller.signal);
+        if (!controller.signal.aborted) setCostEnergyResults(results);
+      } finally {
+        if (!controller.signal.aborted) setLoadingStates((prev) => ({ ...prev, costEnergy: false }));
+      }
+    }, isPrecomputed ? 0 : 400);
+
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [calculateCostAndEnergy, formData.metal_name, formData.smiles, formData.temperature]);
+
+  // 3. Structure Analysis - Async xTB job via Cloudflare Gateway with AbortController
   useEffect(() => {
     if (freeLinkerFile || embeddedLinkerFile || (file && file.name.endsWith('.cif'))) {
+      const controller = new AbortController();
       setLoadingStates(prev => ({ ...prev, structure: true }));
       const timer = setTimeout(async () => {
-        const results = await calculateStructureAnalysis();
-        setStructureResults(results);
-        setLoadingStates(prev => ({ ...prev, structure: false }));
-      }, 300); // 300ms debounce for structure
-      return () => clearTimeout(timer);
+        try {
+          const results = await calculateStructureAnalysis(
+            (statusText) => setStructureResults((prev) => ({ ...prev, structure_status: statusText })),
+            controller.signal
+          );
+          if (!controller.signal.aborted) setStructureResults(results);
+        } catch (err) {
+          if (!(err instanceof DOMException && err.name === "AbortError")) {
+            setStructureResults((prev) => ({
+              ...prev,
+              xtb_available: false,
+              structure_status: "xTB workers temporarily unavailable — ML, Cost & 3D remain active",
+            }));
+          }
+        } finally {
+          if (!controller.signal.aborted) setLoadingStates(prev => ({ ...prev, structure: false }));
+        }
+      }, 300);
+      return () => {
+        controller.abort();
+        clearTimeout(timer);
+      };
     } else {
-      // Reset when no file
       setStructureResults({
         conformational_energy_kcal: 0.0, rmsd_final_angstrom: 0.0, 
         me_delta_length_angstrom: 0.0, me_delta_angle_deg: 0.0,
@@ -617,7 +406,7 @@ export default function MOFScreening() {
         free_structure: null, embedded_structure: null
       });
     }
-  }, [calculateStructureAnalysis]);
+  }, [calculateStructureAnalysis, freeLinkerFile, embeddedLinkerFile, file]);
 
   // Kalkulasi Live Cost Berdasarkan Database & Input
   const dynamicCosts = useMemo(() => {
