@@ -36,6 +36,8 @@ COPY --chown=$MAMBA_USER:$MAMBA_USER services ./services
 COPY --chown=$MAMBA_USER:$MAMBA_USER utils ./utils
 COPY --chown=$MAMBA_USER:$MAMBA_USER data/price_database.json ./data/price_database.json
 
+RUN mkdir -p /app/data/uploads && chown -R $MAMBA_USER:$MAMBA_USER /app
+
 USER $MAMBA_USER
 EXPOSE 8000
 
