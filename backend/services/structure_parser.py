@@ -30,7 +30,8 @@ def parse_cif_file(file_content: bytes, filename: str) -> dict:
     upload_dir.mkdir(parents=True, exist_ok=True)
 
     # Buat nama file unik menggunakan UUID untuk menghindari race condition
-    unique_name = f"{uuid.uuid4().hex}_{filename}"
+    safe_name = Path(filename or "upload.cif").name
+    unique_name = f"{uuid.uuid4().hex}_{safe_name}"
     temp_path = upload_dir / unique_name
 
     try:

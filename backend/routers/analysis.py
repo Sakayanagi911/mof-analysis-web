@@ -1,7 +1,8 @@
 from fastapi import APIRouter, UploadFile, File, Form
 from pathlib import Path
+import tempfile
 from rdkit import Chem
-from rdkit.Chem import Descriptors  
+from rdkit.Chem import Descriptors
 
 from models.schemas import FeasibilityRequest, FeasibilityResponse
 from models.schemas import EconomicRequest, EconomicResponse
@@ -187,84 +188,47 @@ async def analyze_mof(
     
     # Determine which file(s) were uploaded
     upload_mode = None
+    file_name = (file.filename or "").lower() if file else ""
     if file_free and file_embedded:
         upload_mode = "two_xyz"
-    elif file_embedded or (file and file.filename.endswith('.xyz')):
+    elif file_embedded or (file and file_name.endswith('.xyz')):
         upload_mode = "single_xyz"
-    elif file and file.filename.endswith('.cif'):
+    elif file and file_name.endswith('.cif'):
         upload_mode = "cif"
-    
+
+    async def save_temp_upload(upload: UploadFile, tmpdir: str, prefix: str, default_ext: str) -> Path:
+        safe_name = Path(upload.filename or f"{prefix}{default_ext}").name
+        dest = Path(tmpdir) / f"{prefix}_{safe_name}"
+        dest.write_bytes(await upload.read())
+        return dest
+
     # Analyze structure based on upload mode
     if upload_mode:
         try:
-            # Save uploaded file(s) temporarily
-            upload_dir = Path(__file__).parent.parent / "data" / "uploads"
-            upload_dir.mkdir(parents=True, exist_ok=True)
-            
-            if upload_mode == "two_xyz":
-                # Mode 1: TWO XYZ files (best method)
-                print(f"📂 Analyzing TWO XYZ files (matches notebook workflow)")
-                
-                # Save free linker file
-                free_content = await file_free.read()
-                free_path = upload_dir / file_free.filename
-                with open(free_path, "wb") as f:
-                    f.write(free_content)
-                
-                # Save embedded linker file
-                embedded_content = await file_embedded.read()
-                embedded_path = upload_dir / file_embedded.filename
-                with open(embedded_path, "wb") as f:
-                    f.write(embedded_content)
-                
-                if XTB_AVAILABLE:
-                    analysis = analyze_two_xyz_files(str(free_path), str(embedded_path))
-                else:
-                    analysis = {"success": False, "error": "xTB not available"}
-                
-                # Clean up
-                if free_path.exists():
-                    free_path.unlink()
-                if embedded_path.exists():
-                    embedded_path.unlink()
-            
-            elif upload_mode == "single_xyz":
-                # Mode 2: Single XYZ (auto-optimize)
-                target_file = file_embedded if file_embedded else file
-                
-                print(f"📂 Analyzing single XYZ file (auto-optimize): {target_file.filename}")
-                
-                file_content = await target_file.read()
-                file_path = upload_dir / target_file.filename
-                with open(file_path, "wb") as f:
-                    f.write(file_content)
-                
-                if XTB_AVAILABLE:
-                    analysis = analyze_embedded_xyz(str(file_path))
-                else:
-                    analysis = {"success": False, "error": "xTB not available"}
-                
-                # Clean up
-                if file_path.exists():
-                    file_path.unlink()
-            
-            else:  # upload_mode == "cif"
-                # Mode 3: CIF (auto-extract + optimize)
-                print(f"📂 Analyzing CIF file (auto-extract linker): {file.filename}")
-                
-                file_content = await file.read()
-                file_path = upload_dir / file.filename
-                with open(file_path, "wb") as f:
-                    f.write(file_content)
-                
-                if XTB_AVAILABLE:
-                    analysis = analyze_cif_structure(str(file_path))
-                else:
-                    analysis = {"success": False, "error": "xTB not available"}
-                
-                # Clean up
-                if file_path.exists():
-                    file_path.unlink()
+            with tempfile.TemporaryDirectory() as tmpdir:
+                if upload_mode == "two_xyz":
+                    free_path = await save_temp_upload(file_free, tmpdir, "free", ".xyz")
+                    embedded_path = await save_temp_upload(file_embedded, tmpdir, "embedded", ".xyz")
+                    analysis = (
+                        analyze_two_xyz_files(str(free_path), str(embedded_path))
+                        if XTB_AVAILABLE
+                        else {"success": False, "error": "xTB not available"}
+                    )
+                elif upload_mode == "single_xyz":
+                    target_file = file_embedded if file_embedded else file
+                    file_path = await save_temp_upload(target_file, tmpdir, "embedded", ".xyz")
+                    analysis = (
+                        analyze_embedded_xyz(str(file_path))
+                        if XTB_AVAILABLE
+                        else {"success": False, "error": "xTB not available"}
+                    )
+                else:  # upload_mode == "cif"
+                    file_path = await save_temp_upload(file, tmpdir, "structure", ".cif")
+                    analysis = (
+                        analyze_cif_structure(str(file_path))
+                        if XTB_AVAILABLE
+                        else {"success": False, "error": "xTB not available"}
+                    )
             
             # Process analysis results
             if analysis["success"]:
