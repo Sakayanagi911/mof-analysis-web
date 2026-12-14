@@ -1,18 +1,31 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-import json, os
+from fastapi.responses import JSONResponse
+import hmac, json, os
 import uvicorn
 
 # Import routers sesuai struktur folder kamu
-from routers import analysis, visualization, structure
+from routers import analysis, visualization, structure, jobs
 
 app = FastAPI(title="MOF Analysis API")
 
-# Configure CORS
+@app.middleware("http")
+async def verify_gateway_secret(request: Request, call_next):
+    expected = os.getenv("GATEWAY_SECRET", "")
+    if expected and request.method != "OPTIONS" and request.url.path not in ("/", "/health"):
+        provided = request.headers.get("X-Gateway-Secret", "")
+        if not hmac.compare_digest(provided, expected):
+            return JSONResponse(status_code=403, content={"detail": "Forbidden"})
+    return await call_next(request)
+
+raw_origins = os.getenv("ALLOWED_ORIGINS", "*").strip()
+allowed_origins = ["*"] if raw_origins == "*" else [o.strip() for o in raw_origins.split(",") if o.strip()]
+
+# Configure CORS (added after custom middleware so CORS headers wrap error responses too)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=allowed_origins,
+    allow_credentials=allowed_origins != ["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -21,6 +34,7 @@ app.add_middleware(
 app.include_router(analysis.router, tags=["Analysis"])
 app.include_router(visualization.router, prefix="/visualize", tags=["Visualization"])
 app.include_router(structure.router, tags=["Structure"])
+app.include_router(jobs.router, tags=["Jobs"])
 
 @app.get("/")
 async def root():

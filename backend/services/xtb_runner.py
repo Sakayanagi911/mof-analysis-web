@@ -970,6 +970,52 @@ def analyze_two_xyz_files(xyz_file_free: str, xyz_file_embedded: str) -> Dict:
         }
 
 
+def format_structure_result(analysis: Dict, upload_mode: str) -> Dict:
+    """Normalize raw xTB runner output into the frontend structure_result payload."""
+    if not analysis.get("success"):
+        return {
+            "conformational_energy_kcal": 0.0,
+            "rmsd_final_angstrom": 0.0,
+            "me_delta_length_angstrom": 0.0,
+            "me_delta_angle_deg": 0.0,
+            "structure_status": f"xTB analysis failed: {analysis.get('error', 'Unknown error')}",
+            "structure_feasible": False,
+            "xtb_available": XTB_AVAILABLE,
+            "stability_score": "Unknown",
+            "stability_level": 0,
+            "free_structure": None,
+            "embedded_structure": None,
+            "upload_mode": upload_mode,
+        }
+
+    delta_e = analysis["conformational_energy_kcal"]
+    if delta_e <= 50.0:
+        stability_score, stability_level, feasible = "Very Stable", 4, True
+    elif delta_e <= 85.0:
+        stability_score, stability_level, feasible = "Stable", 3, True
+    elif delta_e <= 250.0:
+        stability_score, stability_level, feasible = "Less Stable", 2, True
+    else:
+        stability_score, stability_level, feasible = "Unstable", 1, False
+
+    return {
+        "conformational_energy_kcal": delta_e,
+        "rmsd_final_angstrom": analysis["rmsd_final_angstrom"],
+        "me_delta_length_angstrom": analysis["me_delta_length_angstrom"],
+        "me_delta_angle_deg": analysis["me_delta_angle_deg"],
+        "structure_status": f"ΔE = {delta_e:.2f} kcal/mol - {stability_score}",
+        "structure_feasible": feasible,
+        "xtb_available": True,
+        "embedded_energy_kcal": analysis.get("embedded_energy_kcal", 0.0),
+        "free_energy_kcal": analysis.get("free_energy_kcal", 0.0),
+        "stability_score": stability_score,
+        "stability_level": stability_level,
+        "free_structure": analysis.get("free_structure"),
+        "embedded_structure": analysis.get("embedded_structure"),
+        "upload_mode": upload_mode,
+    }
+
+
 # Example usage
 if __name__ == "__main__":
     # Test xTB installation

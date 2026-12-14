@@ -170,7 +170,13 @@ async def analyze_mof(
     # 1. TWO XYZ files (file_free + file_embedded) - BEST method, matches notebook
     # 2. Single XYZ (file or file_embedded) - Auto-optimize to get free linker
     # 3. CIF file (file) - Auto-extract + optimize
-    from services.xtb_runner import XTB_AVAILABLE, analyze_cif_structure, analyze_embedded_xyz, analyze_two_xyz_files
+    from services.xtb_runner import (
+        XTB_AVAILABLE,
+        analyze_cif_structure,
+        analyze_embedded_xyz,
+        analyze_two_xyz_files,
+        format_structure_result,
+    )
     
     structure_result = {
         "conformational_energy_kcal": 0.0,
@@ -231,48 +237,7 @@ async def analyze_mof(
                     )
             
             # Process analysis results
-            if analysis["success"]:
-                delta_e = analysis["conformational_energy_kcal"]
-                
-                # Determine stability level based on ΔE - Updated ranges
-                if delta_e <= 50.0:
-                    stability_score = "Very Stable"
-                    stability_level = 4
-                    structure_feasible = True
-                elif 50.0 < delta_e <= 85.0:
-                    stability_score = "Stable"
-                    stability_level = 3
-                    structure_feasible = True
-                elif 85.0 < delta_e <= 250.0:
-                    stability_score = "Less Stable"
-                    stability_level = 2
-                    structure_feasible = True  # Changed to True - Less Stable is still feasible
-                else:  # delta_e > 250.0
-                    stability_score = "Unstable"
-                    stability_level = 1
-                    structure_feasible = False
-                
-                structure_result = {
-                    "conformational_energy_kcal": delta_e,
-                    "rmsd_final_angstrom": analysis["rmsd_final_angstrom"],
-                    "me_delta_length_angstrom": analysis["me_delta_length_angstrom"],
-                    "me_delta_angle_deg": analysis["me_delta_angle_deg"],
-                    "structure_status": f"ΔE = {delta_e:.2f} kcal/mol - {stability_score}",
-                    "structure_feasible": structure_feasible,
-                    "xtb_available": True,
-                    "embedded_energy_kcal": analysis.get("embedded_energy_kcal", 0.0),
-                    "free_energy_kcal": analysis.get("free_energy_kcal", 0.0),
-                    "stability_score": stability_score,
-                    "stability_level": stability_level,
-                    "free_structure": analysis.get("free_structure"),
-                    "embedded_structure": analysis.get("embedded_structure"),
-                    "upload_mode": upload_mode
-                }
-            else:
-                error_msg = analysis.get('error', 'Unknown error')
-                structure_result["structure_status"] = f"xTB analysis failed: {error_msg}"
-                structure_result["structure_feasible"] = False  # Set to False when analysis fails
-                structure_result["upload_mode"] = upload_mode
+            structure_result = format_structure_result(analysis, upload_mode)
                 
         except Exception as e:
             import traceback
