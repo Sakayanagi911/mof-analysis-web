@@ -130,6 +130,44 @@ NEXT_PUBLIC_API_URL=https://your-backend-url.example.com
 
 ---
 
+## Load-Balanced Architecture (`triaxismof.id`, No-CC Pool)
+
+To keep the platform responsive when individual free-tier backends sleep or go down:
+
+- **Tier 1 (Browser / 0 ms):** Static chemical catalog (`frontend/data/price_database.json`), precomputed Joback/RF $C_p$ curves (`frontend/data/precomputed_cp.json`), White-Box ML, Cost/Energy equations (`frontend/lib/economics.ts`), and `.cif` 3D parsing run locally in Next.js.
+- **Tier 2 (Cloudflare Workers Gateway — `gateway/`):** Serves `https://api.triaxismof.id` with capability-aware failover (`xtb` vs `cp`), KV circuit breaker (writes only on state transition), SHA-256 Edge result caching, 2 MB upload cap, `/warmup` pre-warming, and 20-minute Cron health probes.
+- **Tier 3 (Backend Pool — `backend/`):** Universal memory-tuned Docker image (`backend/Dockerfile`, built via `.github/workflows/docker-backend.yml`) with async `POST /api/jobs/xtb` + `GET /api/jobs/{job_id}` polling and `POST /api/cp-estimate` for custom SMILES.
+
+### Monorepo Additions
+
+- `gateway/` — Cloudflare Workers TypeScript load balancer (`src/index.ts`, `wrangler.toml`, `test.mjs`)
+- `frontend/lib/economics.ts` & `frontend/lib/apiClient.ts` — Tier-1 offline engine + async xTB gateway client
+- `scripts/generate_frontend_data.py` — Syncs static data, precomputes $C_p$, and exports Python parity cases (`frontend/tests/parity.test.mjs`)
+
+### Local Development (Gateway + Frontend + Backend)
+
+1. **Backend (`8000`):** `cd backend && uvicorn main:app --host 127.0.0.1 --port 8000`
+2. **Gateway (`8787`):** `cd gateway && npm install && npm run dev`
+3. **Frontend (`3000`):** `cd frontend && npm install && npm run dev` (`NEXT_PUBLIC_API_URL=http://localhost:8787`)
+
+### Production Deploy (`triaxismof.id`, Rp0/month Server Pool)
+
+1. **No-CC Backend Nodes:**
+   - **Render Free (Docker):** Connect repo with root `backend/` (uses `backend/Dockerfile`, `MAX_CONCURRENT_XTB=1`).
+   - **Koyeb Free (Docker):** Pull `ghcr.io/<owner>/mof-analysis-backend:latest` directly (`PORT=8000`).
+   - **Hugging Face Spaces (optional if Docker Space eligible):** Deploy `backend/Dockerfile` with `PORT=7860`.
+   - **PythonAnywhere Free (Tier-3 `cp`-only fallback):** Single official account only; set `capabilities: ["cp"]` in `BACKEND_NODES`.
+   - Set shared secrets on every backend node: `GATEWAY_SECRET`, `ALLOWED_ORIGINS=https://triaxismof.id,https://www.triaxismof.id,https://mof-analysis-web.vercel.app`, `MAX_CONCURRENT_XTB=1`.
+2. **Cloudflare Worker (`api.triaxismof.id`):**
+   - Point `triaxismof.id` DNS to Cloudflare Free.
+   - `cd gateway && npx wrangler kv namespace create LB_STATE` -> paste ID into `gateway/wrangler.toml`.
+   - Update `BACKEND_NODES` URLs in `gateway/wrangler.toml`, run `npx wrangler secret put GATEWAY_SECRET`, then `npm run deploy`.
+3. **Vercel Frontend (`triaxismof.id`):**
+   - Add custom domain `triaxismof.id` in Vercel + DNS records in Cloudflare.
+   - Set `NEXT_PUBLIC_API_URL=https://api.triaxismof.id` and redeploy.
+
+---
+
 ## Troubleshooting
 
 - **`Database offline` / `SMILES mapping offline` in the browser console:** Make sure the FastAPI backend is running on `http://localhost:8000` (or verify that `NEXT_PUBLIC_API_URL` points to your reachable backend URL) before loading the frontend.
