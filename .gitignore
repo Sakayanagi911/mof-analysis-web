@@ -11,14 +11,34 @@ frontend/next-env.d.ts
 
 # --- BACKEND (FastAPI) ---
 backend/venv/
+.venv/
+venv/
 **/__pycache__/
 **/.pytest_cache/
+
+# --- GATEWAY (Cloudflare Workers) ---
+gateway/node_modules/
+gateway/dist/
+.wrangler/
+
+# --- DEV TOOLS, SECRETS & VERIFICATION ---
+.codegraph/
+.cursor/
+.verify-artifacts/
+.dev.vars
+*.key
 
 # --- MISC / OS ---
 .DS_Store
 *.pem
 *.log
-.env*
+.env
+.env.*
+!.env.example
+
+# --- MARKDOWN POLICY (only root README.md) ---
+*.md
+!/README.md
 
 # --- LOCAL AI AGENT SKILLS ---
 .agents/
