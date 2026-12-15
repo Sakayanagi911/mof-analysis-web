@@ -17,4 +17,4 @@ crons = ["*/20 * * * *"]
 [vars]
 ALLOWED_ORIGINS = "https://triaxismof.id,https://www.triaxismof.id,https://mof-analysis-web.vercel.app,http://localhost:3000"
 # Pool template: Render primary xTB + PythonAnywhere xTB + Cp
-BACKEND_NODES = '[{"id":"render-xtb","url":"https://mof-analysis-web.onrender.com","priority":1,"capabilities":["xtb","cp"]},{"id":"paw-xtb","url":"https://triaxismof.pythonanywhere.com","priority":2,"capabilities":["xtb","cp"]}]'
+BACKEND_NODES = '[{"id":"render-xtb","url":"https://mof-analysis-web.onrender.com","priority":1,"capabilities":["xtb","cp"]},{"id":"paw-xtb","url":"https://ilhameca.pythonanywhere.com","priority":2,"capabilities":["xtb","cp"]}]'
