@@ -16,5 +16,5 @@ crons = ["*/20 * * * *"]
 
 [vars]
 ALLOWED_ORIGINS = "https://triaxismof.id,https://www.triaxismof.id,https://mof-analysis-web.vercel.app,http://localhost:3000"
-# No-CC pool template: replace placeholder URLs before deploy; optionally add HF Docker Space if eligible
-BACKEND_NODES = '[{"id":"render-xtb","url":"https://triaxismof-render.onrender.com","priority":1,"capabilities":["xtb","cp"]},{"id":"koyeb-xtb","url":"https://triaxismof-koyeb.koyeb.app","priority":2,"capabilities":["xtb","cp"]},{"id":"paw-light","url":"https://triaxismof.pythonanywhere.com","priority":3,"capabilities":["cp"]}]'
+# Pool template: Render primary xTB + optional VPS Docker xTB node + PythonAnywhere cp-only fallback
+BACKEND_NODES = '[{"id":"render-xtb","url":"https://mof-analysis-web.onrender.com","priority":1,"capabilities":["xtb","cp"]},{"id":"paw-light","url":"https://triaxismof.pythonanywhere.com","priority":2,"capabilities":["cp"]}]'
